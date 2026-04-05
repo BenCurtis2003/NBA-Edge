@@ -440,8 +440,99 @@ function BookChips({ allLines, bestBook }) {
   );
 }
 
+// ── Stat Tile Grid ────────────────────────────────────────────────────────────
+function StatTileGrid({ play, isMobile }) {
+  const tiles = [
+    {
+      label: "CONVICTION",
+      value: play.convictionScore ?? "—",
+      color: (play.convictionScore||0) >= 75 ? T.green
+           : (play.convictionScore||0) >= 60 ? T.gold : T.red,
+      hint: "9-signal weighted model score"
+    },
+    {
+      label: "EDGE",
+      value: play.edge != null ? `+${(typeof play.edge === "number" && play.edge < 1 ? (play.edge*100) : play.edge).toFixed(1)}%` : "—",
+      color: T.green,
+      hint: "True prob minus book implied"
+    },
+    {
+      label: "TRUE PROB",
+      value: play.ourProbability != null ? `${Number(play.ourProbability).toFixed(1)}%` : "—",
+      color: (play.ourProbability||0) > 55 ? T.green
+           : (play.ourProbability||0) > 50 ? T.gold : T.textMid,
+      hint: "Our devigged win probability"
+    },
+    {
+      label: "BOOK IMPLIED",
+      value: play.bookImplied != null ? `${Number(play.bookImplied).toFixed(1)}%` : "—",
+      color: T.textMid,
+      hint: "Market implied probability"
+    },
+    {
+      label: "MARKET IQR",
+      value: play.iqr?.label ?? "—",
+      color: play.iqr?.labelColor ?? T.textDim,
+      hint: play.iqr ? `IQR: ${play.iqr.iqr}pp — ${play.iqr.iqr < 2 ? "books agree, sharp line" : play.iqr.iqr < 5 ? "some disagreement" : "books disagree, soft line"}` : "Not enough books"
+    },
+    {
+      label: "CLV SIGNAL",
+      value: play.clv?.label ?? "—",
+      color: play.clv?.label === "SHARP VALUE" ? T.green
+           : play.clv?.label === "NEUTRAL" ? T.gold : T.red,
+      hint: "Pinnacle vs market consensus"
+    },
+    {
+      label: "KELLY %",
+      value: play.kellyPct != null ? `${Number(play.kellyPct).toFixed(1)}%` : "—",
+      color: T.purple,
+      hint: "Optimal bankroll allocation"
+    },
+    {
+      label: "ENSEMBLE",
+      value: play.ensembleScore ?? "—",
+      color: (play.ensembleScore||0) >= 75 ? T.green
+           : (play.ensembleScore||0) >= 55 ? T.gold : T.red,
+      hint: "Composite: conviction + edge + IQR + CLV"
+    },
+  ];
+
+  const cols = isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)";
+
+  return (
+    <div style={{ display:"grid", gridTemplateColumns:cols, gap:6, margin:"14px 0" }}>
+      {tiles.map(tile => (
+        <div key={tile.label} title={tile.hint} style={{
+          background:"#060e1c",
+          border:`1px solid ${T.border}`,
+          borderRadius:9,
+          padding:"12px 8px",
+          textAlign:"center",
+          cursor:"help",
+        }}>
+          <div style={{
+            fontSize: typeof tile.value === "string" && tile.value.length > 6 ? 13 : 20,
+            fontWeight:800,
+            fontFamily:"'JetBrains Mono','DM Mono',monospace",
+            color:tile.color,
+            lineHeight:1.1,
+            marginBottom:6,
+          }}>{tile.value}</div>
+          <div style={{
+            fontSize:8,
+            color:T.textDim,
+            letterSpacing:"0.12em",
+            textTransform:"uppercase",
+            lineHeight:1.3,
+          }}>{tile.label}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Conviction Card ───────────────────────────────────────────────────────────
-function ConvictionCard({ play, expanded, onExpand }) {
+function ConvictionCard({ play, expanded, onExpand, isMobile }) {
   const isAutoBet = play.convictionScore >= 70;
   const accentColor = play.tier === "HIGH" ? T.green : play.tier === "MEDIUM" ? T.gold : T.red;
   const betTypeLabel = play.betType === "Moneyline" ? "ML" : play.betType === "Spread" ? "SPR" : "TOT";
@@ -543,10 +634,11 @@ function ConvictionCard({ play, expanded, onExpand }) {
 
         <GetAtOrBetterBlock play={play} accentColor={T.gold} />
 
-        {/* Expanded: full book table + signals */}
+        {/* Expanded: full book table + stat grid + signals */}
         {expanded && play.signals && (
           <div style={{ marginTop:12, paddingTop:12, borderTop:`1px solid ${T.border}` }}>
             <BookOddsTable allLines={play.allLines} bestBook={play.bestBook} />
+            <StatTileGrid play={play} isMobile={isMobile} />
             <div style={{ fontSize:8, color:T.textDim, letterSpacing:"0.12em", marginBottom:8,
               textTransform:"uppercase", fontFamily:"'Barlow',system-ui,sans-serif" }}>
               Signal Breakdown
@@ -570,7 +662,7 @@ function ConvictionCard({ play, expanded, onExpand }) {
 }
 
 // ── EV Bet Card ───────────────────────────────────────────────────────────────
-function EVBetCard({ bet, expanded, onExpand }) {
+function EVBetCard({ bet, expanded, onExpand, isMobile }) {
   const typeColor = bet.type === "Moneyline" ? T.blue : bet.type === "Spread" ? T.gold : "#f472b6";
   const edgeColor = bet.edge >= 20 ? T.green : bet.edge >= 10 ? T.gold : "#fb923c";
   const edgeLabel = bet.edge >= 20 ? "STRONG" : bet.edge >= 10 ? "SOLID" : "LEAN";
@@ -677,6 +769,7 @@ function EVBetCard({ bet, expanded, onExpand }) {
                 ))}
               </div>
             </div>
+            <StatTileGrid play={bet} isMobile={isMobile} />
             <div style={{ marginBottom:12 }}>
               <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
                 <span style={{ fontSize:8, color:T.textDim, letterSpacing:"0.08em",
@@ -2560,7 +2653,8 @@ export default function App() {
         {evBets.map((bet, i) => (
           <EVBetCard key={bet.id || i} bet={bet}
             expanded={expandedEvRows[i]}
-            onExpand={() => setExpandedEvRows(p => ({ ...p, [i]: !p[i] }))} />
+            onExpand={() => setExpandedEvRows(p => ({ ...p, [i]: !p[i] }))}
+            isMobile={isMobile} />
         ))}
       </div>
     );
@@ -2999,6 +3093,7 @@ export default function App() {
                         play={play}
                         expanded={true}
                         onExpand={() => setExpandedId(null)}
+                        isMobile={isMobile}
                       />
                     </div>
                   </div>
